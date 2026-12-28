@@ -22,7 +22,7 @@ calls) and even a frozen view is an O(#containers) fix-up pass (measured
    Scalar code everywhere else; no runtime shuffles or lookup-table permutes.
 3. **No run containers.** Array and bitmap containers only.
 4. Only 64-bit values (`u64`). No 32-bit variant.
-5. Target toolchain: Zig 0.16.0. Library code uses no I/O.
+5. Target toolchain: Zig 0.17.0. Library code uses no I/O.
 
 ## Memory layout
 

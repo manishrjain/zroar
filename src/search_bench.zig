@@ -106,12 +106,12 @@ const WindowStats = struct {
     n: [3]usize = .{ 0, 0, 0 },
 
     fn note(self: *WindowStats, delta: f64, r: Regime) void {
-        self.sum[@intFromEnum(r)] += delta;
-        self.n[@intFromEnum(r)] += 1;
+        self.sum[@backingInt(r)] += delta;
+        self.n[@backingInt(r)] += 1;
     }
 
     fn mean(self: *const WindowStats, r: Regime) f64 {
-        const i = @intFromEnum(r);
+        const i = @backingInt(r);
         if (self.n[i] == 0) return 0;
         return self.sum[i] / @as(f64, @floatFromInt(self.n[i]));
     }
@@ -302,7 +302,7 @@ fn benchKeys(a: std.mem.Allocator, rnd: std.Random, buf: []u64) !void {
         while (j < nk) : (j += 1) _ = try bms[i].set(j << 16);
     }
 
-    var ext = [_]WindowStats{.{}} ** key_windows.len;
+    var ext: [key_windows.len]WindowStats = @splat(.{});
     for ([_]Regime{ .fresh, .cyc1024, .cyc3 }, 0..) |r, ri| {
         if (ri > 0) std.debug.print("\n", .{});
         for (key_counts, 0..) |nk, bi| {
@@ -401,7 +401,7 @@ fn benchArray(a: std.mem.Allocator, rnd: std.Random, buf: []u16) !void {
         built = i + 1;
     }
 
-    var ext = [_]WindowStats{.{}} ** value_windows.len;
+    var ext: [value_windows.len]WindowStats = @splat(.{});
     for ([_]Regime{ .fresh, .cyc1024, .cyc3 }, 0..) |r, ri| {
         if (ri > 0) std.debug.print("\n", .{});
         // One probe stream per regime, shared by every cardinality, so the

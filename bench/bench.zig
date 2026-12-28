@@ -942,7 +942,7 @@ const Machine = struct {
 
     fn read(io: std.Io, allocator: std.mem.Allocator) Machine {
         var m: Machine = .{};
-        if (builtin.os.tag != .linux) return m;
+        if (builtin.target.os.tag != .linux) return m;
 
         if (readTrimmed(io, allocator, "/proc/cpuinfo")) |info| {
             if (std.mem.indexOf(u8, info, "model name")) |i| {
@@ -1055,7 +1055,7 @@ const Result = struct {
     us: [3]?f64 = .{ null, null, null },
 
     fn get(self: Result, impl: Impl) ?f64 {
-        return self.us[@intFromEnum(impl)];
+        return self.us[@backingInt(impl)];
     }
 };
 
@@ -1094,7 +1094,7 @@ fn run(ds: *DataSet, opts: Options) !void {
         var result: Result = .{ .row = row };
         for (row.variants) |v| {
             const per_call_ns = measure(ds, v.func, opts.target_ns);
-            result.us[@intFromEnum(v.impl)] = per_call_ns / @as(f64, @floatFromInt(row.ops)) / std.time.ns_per_us;
+            result.us[@backingInt(v.impl)] = per_call_ns / @as(f64, @floatFromInt(row.ops)) / std.time.ns_per_us;
         }
         printResult(result);
         try out.result(result);
@@ -1187,7 +1187,7 @@ fn printHeader(suite: Suite) void {
         "frozen µs",
         "fr/zr",
     });
-    std.debug.print("{s}\n", .{"-" ** 108});
+    std.debug.print("{s}\n", .{@as([108]u8, @splat('-'))});
 }
 
 fn printResult(r: Result) void {
@@ -1257,7 +1257,7 @@ pub fn main(init: std.process.Init) !void {
     var dir_path: []const u8 = default_data_dir;
     var mode: datasets.Mode = .realdata;
     var opts: Options = .{
-        .suites = std.EnumSet(Suite).initEmpty(),
+        .suites = .empty,
         .filter = null,
         .target_ns = default_target_ms * std.time.ns_per_ms,
         .out = null,
@@ -1295,7 +1295,7 @@ pub fn main(init: std.process.Init) !void {
             dir_path = a;
         }
     }
-    if (opts.suites.count() == 0) opts.suites = std.EnumSet(Suite).initFull();
+    if (opts.suites.count() == 0) opts.suites = .full;
     opts.mode = mode;
     opts.dataset = switch (mode) {
         .realdata => std.fs.path.basename(dir_path),

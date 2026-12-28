@@ -71,7 +71,7 @@ const Croaring = union(enum) {
         const root = if (std.fs.path.isAbsolute(opt))
             opt
         else
-            b.pathResolve(&.{ b.build_root.path orelse ".", opt });
+            b.pathResolve(&.{ b.fmt("{f}", .{b.root}), opt });
 
         // Declared whether or not the checkout is there, so the option set
         // does not depend on the state of /tmp.
@@ -80,6 +80,12 @@ const Croaring = union(enum) {
         // Files over there are outside the build root, and `b.path` refuses to
         // escape it, so every one is named by absolute path instead.
         const src_dir = b.pathJoin(&.{ root, "src" });
+        // Zig caches the configured graph and cannot see this look at the
+        // checkout, so opt out of that cache; declaring the path as a
+        // dependency instead fails the build when it does not exist. As a
+        // dependency of another package these steps are unreachable, and
+        // that package keeps its cache.
+        if (b.pkg_hash.len == 0) b.graph.poisonCache();
         const src_files = listCSources(b, src_dir) catch |err| {
             return .{ .missing = b.addFail(b.fmt(
                 "no usable CRoaring checkout at {s} ({s}): run bench/fetch_croaring.sh, or pass -Dcroaring=<dir>",
@@ -104,7 +110,7 @@ const Croaring = union(enum) {
         b: *std.Build,
         mod: *std.Build.Module,
         target: std.Build.ResolvedTarget,
-        optimize: std.builtin.OptimizeMode,
+        optimize: std.lang.Optimize,
     ) void {
         const wrapper = b.createModule(.{
             .root_source_file = b.path("bench/roaring64.zig"),
@@ -173,12 +179,12 @@ fn lessThanPath(_: void, a: []const u8, b: []const u8) bool {
 fn addSearchBench(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
 ) void {
     // Timings from an unoptimized build would only mislead, so default to
     // ReleaseFast whatever the build's own mode is.
-    const bench_optimize: std.builtin.OptimizeMode =
-        if (optimize == .Debug) .ReleaseFast else optimize;
+    const bench_optimize: std.lang.Optimize =
+        if (optimize == .debug) .fast else optimize;
 
     const exe = b.addExecutable(.{
         .name = "search_bench",
@@ -202,13 +208,13 @@ fn addSearchBench(
 fn addDifftest(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     croaring: Croaring,
 ) void {
     // Debug is ~18s (keys-node insertion under scattered streams); ReleaseSafe
     // keeps every safety check and runs in ~2s, so it's the default.
-    const diff_optimize: std.builtin.OptimizeMode =
-        if (optimize == .Debug) .ReleaseSafe else optimize;
+    const diff_optimize: std.lang.Optimize =
+        if (optimize == .debug) .safe else optimize;
 
     const step = b.step(
         "difftest",
@@ -240,7 +246,7 @@ fn addDifftest(
     Croaring.attach(found, b, exe.root_module, target, diff_optimize);
     const run = b.addRunArtifact(exe);
     // `zig build difftest -- --soak 600` and friends reach the binary.
-    if (b.args) |args| run.addArgs(args);
+    run.addPassthruArgs();
     step.dependOn(&run.step);
 }
 
@@ -249,13 +255,13 @@ fn addDifftest(
 fn addBench(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     croaring: Croaring,
 ) void {
     // Benchmark numbers taken in Debug measure the safety checks, not the code,
     // so the bench defaults to ReleaseFast. An explicit -Doptimize still wins.
-    const bench_optimize: std.builtin.OptimizeMode =
-        if (optimize == .Debug) .ReleaseFast else optimize;
+    const bench_optimize: std.lang.Optimize =
+        if (optimize == .debug) .fast else optimize;
 
     const step = b.step(
         "bench",
@@ -296,7 +302,7 @@ fn addBench(
     Croaring.attach(found, b, exe.root_module, target, bench_optimize);
 
     const run = b.addRunArtifact(exe);
-    if (b.args) |args| run.addArgs(args);
+    run.addPassthruArgs();
     step.dependOn(&run.step);
     exe_step.dependOn(&b.addInstallArtifact(exe, .{}).step);
 }
@@ -326,11 +332,11 @@ fn croaringFlags(
         const cpu_features = resolved_target.result.cpu.features;
         const Feature = std.Target.x86.Feature;
         const has_avx512f =
-            cpu_features.isEnabled(@intFromEnum(Feature.avx512f));
+            cpu_features.isEnabled(@backingInt(Feature.avx512f));
         const has_avx512dq =
-            cpu_features.isEnabled(@intFromEnum(Feature.avx512dq));
+            cpu_features.isEnabled(@backingInt(Feature.avx512dq));
         const has_avx512bw =
-            cpu_features.isEnabled(@intFromEnum(Feature.avx512bw));
+            cpu_features.isEnabled(@backingInt(Feature.avx512bw));
 
         // CRoaring requires multiple AVX512 features, not just AVX512F
         const has_required_avx512 =

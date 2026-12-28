@@ -804,9 +804,8 @@ test "empty bitmap round trip" {
 }
 
 test "fromBuffer rejects buffers too small to be a bitmap" {
-    var odd: [min_buffer_bytes + 1]u8 align(8) = .{0} ** (min_buffer_bytes + 1);
-    var short: [min_buffer_bytes - 2]u8 align(8) =
-        .{0} ** (min_buffer_bytes - 2);
+    var odd: [min_buffer_bytes + 1]u8 align(8) = @splat(0);
+    var short: [min_buffer_bytes - 2]u8 align(8) = @splat(0);
 
     var a = try Bitmap.fromBuffer(testing.allocator, &odd, .borrow);
     defer a.deinit();

@@ -101,12 +101,12 @@ pub fn size(c: []const u16) u16 {
 }
 
 pub fn getType(c: []const u16) Type {
-    assert(c[index_type] <= @intFromEnum(Type.bitmap));
-    return @enumFromInt(c[index_type]);
+    assert(c[index_type] <= @backingInt(Type.bitmap));
+    return @fromBackingInt(@intCast(c[index_type]));
 }
 
 pub fn setType(c: []u16, t: Type) void {
-    c[index_type] = @intFromEnum(t);
+    c[index_type] = @backingInt(t);
 }
 
 pub fn getCardinality(c: []const u16) u32 {
@@ -244,7 +244,7 @@ pub const array = struct {
 
     const scan_lanes = 16;
     const Scan = @Vector(scan_lanes, u16);
-    const ScanMask = std.meta.Int(.unsigned, scan_lanes);
+    const ScanMask = @Int(.unsigned, scan_lanes);
 
     /// Index (payload-relative) of the first value >= x, or the cardinality if
     /// every value is smaller.
