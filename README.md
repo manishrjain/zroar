@@ -215,6 +215,7 @@ share a format version read each other's buffers.
 |---|---|
 | v0.2608.0 | 1 |
 | v0.2608.1 | 1 |
+| v0.2612.0 | 1 |
 
 Zig 0.17. The format version lives in the buffer's first two bytes; other
 versions are refused. Buffers are trusted input — integrity checks belong a
